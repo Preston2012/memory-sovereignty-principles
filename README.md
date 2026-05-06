@@ -2,7 +2,7 @@
 
 **A spec + benchmark for personal AI memory.**
 
-Status: drafting v1.0. Currently in design phase.
+Status: drafting v1.0.
 
 ---
 
@@ -23,13 +23,13 @@ The candidate principles, in draft:
 9. **No silent retraining.** User memories are not used for training without explicit, granular, revocable consent.
 10. **Open audit log.** Tamper-evident hash-chained log of every read, write, delete, and amendment.
 
-These are a draft. Council audit and ratification pending.
+These are a draft. Multi-model adversarial review pending before lock.
 
 ## What's coming
 
-- v1.0 spec doc with each principle's rationale, test sketch, and edge cases.
-- Benchmark harness with adapters for seven providers: Demiurge, Mem0, Zep, Letta, Supermemory, OpenAI ChatGPT memory, Anthropic Claude memory.
-- Public scorecard. Pass / partial / fail per principle per provider, with linked evidence.
+- v1.0 spec doc — each principle gets a rationale, a test sketch, and the edge cases that broke earlier drafts.
+- Benchmark harness adapting to seven providers: Demiurge, Mem0, Zep, Letta, Supermemory, OpenAI ChatGPT memory, Anthropic Claude memory.
+- Public scorecard with pass / partial / fail per principle per provider, every cell linked to the test that produced it.
 
 ## Why this exists
 
