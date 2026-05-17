@@ -45,4 +45,4 @@ This project is the yardstick.
 - **[Ouroboros](https://github.com/Preston2012/ouroboros).** The governance architecture document. The personal companion privacy commitments in §III are what this spec operationalizes.
 - **[AI Council](https://github.com/Preston2012/ai-council).** The multi-model orchestration methodology used to draft and audit this spec.
 
-[Preston Winters](https://github.com/Preston2012). Solo. [preston@baseline.marketing](mailto:preston@baseline.marketing).
+[Preston Winters](https://github.com/Preston2012). Solo. [preston@winterscode.com](mailto:preston@winterscode.com).
