@@ -27,7 +27,7 @@ These are a draft. Multi-model adversarial review pending before lock.
 
 ## What's coming
 
-- v1.0 spec doc — each principle gets a rationale, a test sketch, and the edge cases that broke earlier drafts.
+- v1.0 spec doc - each principle gets a rationale, a test sketch, and the edge cases that broke earlier drafts.
 - Benchmark harness adapting to seven providers: Demiurge, Mem0, Zep, Letta, Supermemory, OpenAI ChatGPT memory, Anthropic Claude memory.
 - Public scorecard with pass / partial / fail per principle per provider, every cell linked to the test that produced it.
 
