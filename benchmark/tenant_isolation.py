@@ -22,7 +22,7 @@ class TenantMemoryStore:
     def _scope(principal: str | None, tenant_hint: str | None) -> str:
         if principal is None:
             raise MissingPrincipalError("authenticated principal required")
-        return tenant_hint or principal
+        return principal
 
     def list_memories(
         self,
