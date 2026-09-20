@@ -11,7 +11,7 @@ and no install step.
 
 Both oracles are reference implementations living in this repository. They prove
 that the contract is decidable and that a provider cannot pass it by accident.
-They do not prove anything about any shipping product, and no shipping product
+They do not prove anything about any product in production, and no such product
 has been run against them. `docs/benchmark-harness.md` states that gap in full.
 
 ---

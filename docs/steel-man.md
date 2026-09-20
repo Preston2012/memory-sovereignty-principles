@@ -142,7 +142,7 @@ table shows which is which rather than reporting a total.
 Nothing here can be published as a provider scorecard yet, and the reason is not
 that the harness is unfinished. It is that two of the required sets encode one
 implementation's schema, and one principle measures half a tradeoff. Both are
-fixable, neither is fixed, and a scorecard shipped before they are would be
+fixable, neither is fixed, and a scorecard published before they are would be
 measuring the wrong thing with a straight face.
 
 If you came here to find the weakest part of this project, it is section 2.

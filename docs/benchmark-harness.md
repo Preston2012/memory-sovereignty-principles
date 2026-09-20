@@ -43,7 +43,7 @@ walks the two clearest cases end to end, with the command a reader runs.
 
 ## What the harness does not measure
 
-- **Any shipping product.** No provider adapter exists. Mem0, Zep, Letta,
+- **Any product in production.** No provider adapter exists. Mem0, Zep, Letta,
   Supermemory, OpenAI memory, and Anthropic memory have not been run against a
   single oracle. Neither has Demiurge, which intends to score itself first and
   has not done so.
