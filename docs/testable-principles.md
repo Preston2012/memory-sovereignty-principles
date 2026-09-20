@@ -1,8 +1,9 @@
 # Principles that can be tested today
 
-Two of the ten principles have an executable contract, a proving observable, and
-a disproving observable that a reader can run without our help: MSP-04 and
-MSP-08. This document is the reader's route into them.
+Eight of the ten principles carry an executable contract. Two of those are
+written out here in full, MSP-04 and MSP-08, because they are the two this
+repository built most recently and the two whose disproof cases are easiest for a
+reader to run without our help. The status table in the README lists the rest.
 
 A principle with no disproof case is a slogan. So each entry below names the
 observable that proves conformance, the observable that breaks it, and the exact
