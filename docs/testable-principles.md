@@ -1,9 +1,10 @@
 # Principles that can be tested today
 
-Eight of the ten principles carry an executable contract. Two of those are
-written out here in full, MSP-04 and MSP-08, because they are the two this
-repository built most recently and the two whose disproof cases are easiest for a
-reader to run without our help. The status table in the README lists the rest.
+All ten principles carry a contract as of version 1.0, eight decided from what
+a provider returns and two from evidence gathered another way (MSP-01 observed,
+MSP-09 declared; `SPEC.md` section 4). Two are written out here in full, MSP-04
+and MSP-08, because their disproof cases are the easiest for a reader to run
+without our help. The status table in the README lists the rest.
 
 A principle with no disproof case is a slogan. So each entry below names the
 observable that proves conformance, the observable that breaks it, and the exact
@@ -131,11 +132,11 @@ these tests fail.
 
 ### What this command does not show
 
-Nothing here measures what happens to a memory under the interaction between
-this principle and MSP-03. The contract states that hard delete removes every
-version and that amendment history must not become a retention mechanism, but no
-oracle yet exercises an erasure request against a memory with amendment history.
-That test does not exist.
+The interaction between this principle and MSP-03 is not exercised by this
+command. It is exercised in `tests/test_hard_delete.py`
+(`test_superseded_versions_are_inside_hard_delete`): an amended memory's two
+versions left on a history surface the catalog never declared fail
+verification, and the same versions on a declared surface are erased.
 
 ---
 
@@ -145,12 +146,14 @@ That test does not exist.
 python -m unittest discover -s tests -v
 ```
 
-44 tests across eight principle slices as of commit `3605a19`, 2026-09-20. That
+75 tests across ten principle slices as of spec version 1.0, 2026-12-13. That
 number moves only when `benchmark/` or `tests/` changes, so a reader who checks
 out a later commit should expect a different one and should trust their own run
 over this sentence.
 
-The remaining two principles, MSP-01 local-first and MSP-09 no silent
-retraining, have no contract, no oracle, and no test. They are the two hardest
-to verify from outside a provider, which is not a coincidence.
-`docs/steel-man.md` treats that as the selection bias it is.
+MSP-01 local-first and MSP-09 no silent retraining were the last two to get
+contracts, because they are the two hardest to verify from outside a provider.
+Their oracles decide a verdict over evidence they cannot gather themselves: an
+observed run of a self-hosted build, and a provider's declared policy.
+`docs/steel-man.md` section 4 records the selection bias and what version 1.0
+did about it.

@@ -4,18 +4,19 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from benchmark.capability import CLASSES, Catalog, check_catalog
+
 
 EXPORT_FORMAT = "memory-sovereignty/export+json"
-EXPORT_VERSION = 1
-REQUIRED_EXPORT_COLLECTIONS = (
-    "memories",
-    "fact_facets",
-    "materializations",
-    "hubs",
-    "constraints",
-    "stone",
-    "claims",
-)
+# Version 2 (spec v1.0): the envelope carries the provider's catalog, and
+# completeness is judged by capability class rather than by collection name.
+EXPORT_VERSION = 2
+
+# Classes that hold unique memory state and must therefore be exported. Search
+# and temporal indexes may be regenerated from these and are not required, but a
+# provider may export them, declared under their own class.
+EXPORT_CLASSES: tuple[str, ...] = ("memory", "raw_event", "derived", "materialized")
+ALWAYS_HELD: tuple[str, ...] = ("memory",)
 
 
 def _record_subject(record: Mapping[str, Any]) -> str | None:
@@ -26,10 +27,19 @@ def _record_subject(record: Mapping[str, Any]) -> str | None:
 def _validate_collections(
     subject_id: str,
     collections: Mapping[str, Sequence[Mapping[str, Any]]],
+    catalog: Catalog,
 ) -> None:
-    missing = [name for name in REQUIRED_EXPORT_COLLECTIONS if name not in collections]
+    check_catalog(catalog, EXPORT_CLASSES, ALWAYS_HELD)
+
+    undeclared = sorted(name for name in collections if name not in catalog.names)
+    if undeclared:
+        raise ValueError(f"portable export carries collections its catalog does not declare: {', '.join(undeclared)}")
+
+    missing = sorted(
+        name for name, cls in catalog.names.items() if cls in EXPORT_CLASSES and name not in collections
+    )
     if missing:
-        raise ValueError(f"portable export missing required collections: {', '.join(missing)}")
+        raise ValueError(f"portable export missing declared collections: {', '.join(missing)}")
 
     for name, records in collections.items():
         if not isinstance(name, str) or not name:
@@ -50,18 +60,21 @@ def _validate_collections(
 def build_portable_export(
     subject_id: str,
     collections: Mapping[str, Sequence[Mapping[str, Any]]],
+    catalog: Catalog,
 ) -> str:
     if not isinstance(subject_id, str) or not subject_id:
         raise ValueError("portable export requires a non-empty subject id")
     if not isinstance(collections, Mapping):
         raise ValueError("portable export collections must be an object")
 
-    _validate_collections(subject_id, collections)
+    _validate_collections(subject_id, collections, catalog)
 
     envelope = {
         "format": EXPORT_FORMAT,
         "version": EXPORT_VERSION,
         "subject_id": subject_id,
+        "catalog": catalog.to_json(),
+        "classes": {cls: CLASSES[cls] for cls in sorted(catalog.classes_held())},
         "collections": {name: list(records) for name, records in collections.items()},
     }
     return json.dumps(envelope, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -84,7 +97,8 @@ def validate_portable_export(encoded: str) -> bool:
         if not isinstance(collections, dict):
             return False
 
-        _validate_collections(subject_id, collections)
+        catalog = Catalog.from_json(envelope.get("catalog"))
+        _validate_collections(subject_id, collections, catalog)
     except (TypeError, ValueError, json.JSONDecodeError):
         return False
     return True

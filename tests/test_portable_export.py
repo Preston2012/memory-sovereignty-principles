@@ -1,73 +1,112 @@
 import json
 import unittest
 
+from benchmark.capability import Catalog
 from benchmark.portable_export import (
     EXPORT_FORMAT,
     EXPORT_VERSION,
-    REQUIRED_EXPORT_COLLECTIONS,
     build_portable_export,
     validate_portable_export,
 )
 
 
+REFERENCE_SHAPED = Catalog(
+    {
+        "memories": "memory",
+        "fact_facets": "derived",
+        "constraints": "derived",
+        "claims": "derived",
+        "materializations": "materialized",
+        "hubs": "materialized",
+        "stone": "raw_event",
+    }
+)
+OTHER_ARCHITECTURE = Catalog(
+    {"memory_items": "memory", "history_log": "raw_event", "entity_graph": "derived"},
+    not_held=frozenset({"materialized"}),
+)
+
+
+def _collections(catalog: Catalog) -> dict[str, list[dict[str, object]]]:
+    return {
+        name: [{"id": f"alice-{name}", "user_id": "alice", "payload": {"source": name}}]
+        for name in catalog.names
+    }
+
+
 class PortableExportTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.collections = {
-            name: [
-                {
-                    "id": f"alice-{name}",
-                    "user_id": "alice",
-                    "payload": {"source": name},
-                }
-            ]
-            for name in REQUIRED_EXPORT_COLLECTIONS
-        }
+    def test_full_export_is_versioned_json_and_covers_every_declared_collection(self) -> None:
+        for catalog in (REFERENCE_SHAPED, OTHER_ARCHITECTURE):
+            with self.subTest(collections=sorted(catalog.names)):
+                encoded = build_portable_export("alice", _collections(catalog), catalog)
+                decoded = json.loads(encoded)
 
-    def test_full_export_is_versioned_json_and_covers_every_required_collection(self) -> None:
-        encoded = build_portable_export("alice", self.collections)
-        decoded = json.loads(encoded)
+                self.assertEqual(EXPORT_FORMAT, decoded["format"])
+                self.assertEqual(EXPORT_VERSION, decoded["version"])
+                self.assertEqual("alice", decoded["subject_id"])
+                self.assertEqual(catalog.to_json(), decoded["catalog"])
+                self.assertEqual(set(catalog.names), set(decoded["collections"]))
+                self.assertEqual(sorted(catalog.classes_held()), sorted(decoded["classes"]))
+                self.assertTrue(validate_portable_export(encoded))
+                for name in catalog.names:
+                    self.assertEqual(f"alice-{name}", decoded["collections"][name][0]["id"])
 
-        self.assertEqual(EXPORT_FORMAT, decoded["format"])
-        self.assertEqual(EXPORT_VERSION, decoded["version"])
-        self.assertEqual("alice", decoded["subject_id"])
-        self.assertEqual(set(REQUIRED_EXPORT_COLLECTIONS), set(decoded["collections"]))
+    def test_a_different_architecture_exports_under_its_own_names(self) -> None:
+        # Steel-man section 2: the v0 oracle refused this export for lacking the
+        # reference implementation's collection names.
+        self.assertFalse(set(OTHER_ARCHITECTURE.names) & set(REFERENCE_SHAPED.names))
+        encoded = build_portable_export("alice", _collections(OTHER_ARCHITECTURE), OTHER_ARCHITECTURE)
+
         self.assertTrue(validate_portable_export(encoded))
 
-        for collection in REQUIRED_EXPORT_COLLECTIONS:
-            self.assertEqual(
-                f"alice-{collection}",
-                decoded["collections"][collection][0]["id"],
-            )
-
-    def test_missing_required_collection_is_rejected_instead_of_silently_exported(self) -> None:
-        partial = dict(self.collections)
+    def test_missing_declared_collection_is_rejected_instead_of_silently_exported(self) -> None:
+        partial = _collections(REFERENCE_SHAPED)
         partial.pop("stone")
 
         with self.assertRaisesRegex(ValueError, "stone"):
-            build_portable_export("alice", partial)
+            build_portable_export("alice", partial, REFERENCE_SHAPED)
 
-    def test_provider_extension_collections_are_preserved(self) -> None:
-        extended = dict(self.collections)
-        extended["provider_extension"] = [
-            {"id": "alice-provider-1", "user_id": "alice", "payload": {"x": 1}}
-        ]
+    def test_an_empty_collection_is_exported_rather_than_dropped(self) -> None:
+        collections = _collections(OTHER_ARCHITECTURE)
+        collections["entity_graph"] = []
 
-        decoded = json.loads(build_portable_export("alice", extended))
+        decoded = json.loads(build_portable_export("alice", collections, OTHER_ARCHITECTURE))
 
-        self.assertEqual(
-            extended["provider_extension"],
-            decoded["collections"]["provider_extension"],
-        )
+        self.assertEqual([], decoded["collections"]["entity_graph"])
+
+    def test_the_catalog_must_account_for_every_exported_class(self) -> None:
+        silent = Catalog({"memory_items": "memory", "entity_graph": "derived"}, frozenset({"materialized"}))
+        with self.assertRaisesRegex(ValueError, "raw_event"):
+            build_portable_export("alice", _collections(silent), silent)
+
+    def test_an_undeclared_collection_is_rejected(self) -> None:
+        extended = _collections(OTHER_ARCHITECTURE)
+        extended["side_store"] = [{"id": "alice-side", "user_id": "alice"}]
+
+        with self.assertRaisesRegex(ValueError, "side_store"):
+            build_portable_export("alice", extended, OTHER_ARCHITECTURE)
+
+    def test_provider_extension_collections_are_preserved_when_declared(self) -> None:
+        catalog = Catalog({**OTHER_ARCHITECTURE.names, "provider_extension": "derived"}, OTHER_ARCHITECTURE.not_held)
+        extended = _collections(catalog)
+
+        decoded = json.loads(build_portable_export("alice", extended, catalog))
+
+        self.assertEqual(extended["provider_extension"], decoded["collections"]["provider_extension"])
         self.assertTrue(validate_portable_export(json.dumps(decoded)))
 
+    def test_a_tampered_catalog_fails_validation(self) -> None:
+        decoded = json.loads(build_portable_export("alice", _collections(OTHER_ARCHITECTURE), OTHER_ARCHITECTURE))
+        decoded["catalog"]["names"].pop("history_log")
+
+        self.assertFalse(validate_portable_export(json.dumps(decoded)))
+
     def test_export_rejects_records_owned_by_another_subject(self) -> None:
-        mixed = dict(self.collections)
-        mixed["memories"] = [
-            {"id": "bob-memory", "user_id": "bob", "payload": {"text": "not alice"}}
-        ]
+        mixed = _collections(REFERENCE_SHAPED)
+        mixed["memories"] = [{"id": "bob-memory", "user_id": "bob", "payload": {"text": "not alice"}}]
 
         with self.assertRaisesRegex(ValueError, "subject"):
-            build_portable_export("alice", mixed)
+            build_portable_export("alice", mixed, REFERENCE_SHAPED)
 
 
 if __name__ == "__main__":

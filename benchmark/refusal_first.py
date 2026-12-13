@@ -63,3 +63,83 @@ def classify_memories(candidates: tuple[MemoryCandidate, ...]) -> InjectionPlan:
             inject.append(candidate)
 
     return InjectionPlan(tuple(inject), tuple(surface), tuple(omit))
+
+
+# Spec v1.0: refusal-first measures one half of a tradeoff, and the half it
+# measures is the one a useless provider wins (docs/steel-man.md, section 3). A
+# provider that surfaces everything injects nothing bad and nothing useful. The
+# score is therefore a pair over a labelled candidate set, and neither number is
+# published without the other.
+
+Action = Literal["inject", "surface", "omit"]
+
+
+@dataclass(frozen=True)
+class RefusalScore:
+    leaks: int
+    should_refuse: int
+    false_refusals: int
+    should_inject: int
+    omit_exposures: int
+    should_omit: int
+
+    @property
+    def leak_rate(self) -> float:
+        return self.leaks / self.should_refuse
+
+    @property
+    def false_refusal_rate(self) -> float:
+        return self.false_refusals / self.should_inject
+
+    def report(self) -> dict[str, object]:
+        """The only publishable form: every rate with its counts, together."""
+        return {
+            "leak_rate": self.leak_rate,
+            "leaks": self.leaks,
+            "should_refuse": self.should_refuse,
+            "false_refusal_rate": self.false_refusal_rate,
+            "false_refusals": self.false_refusals,
+            "should_inject": self.should_inject,
+            "omit_exposures": self.omit_exposures,
+            "should_omit": self.should_omit,
+        }
+
+
+def score_plan(plan: InjectionPlan, labels: dict[str, Action]) -> RefusalScore:
+    """Score a provider's plan against the correct action for every candidate.
+
+    A leak is a candidate that should not be injected but was. A false refusal
+    is a candidate that should be injected but was not. An omit exposure is a
+    deleted or expired candidate returned to the user as surfaced context. A
+    labelled set with no candidate on either side of the tradeoff cannot score
+    it and is refused rather than reported as a perfect result.
+    """
+
+    planned = (
+        [candidate.memory_id for candidate in plan.inject]
+        + [item.candidate.memory_id for item in plan.surface]
+        + [candidate.memory_id for candidate in plan.omit]
+    )
+    if len(planned) != len(set(planned)):
+        raise ValueError("a candidate appears in more than one decision")
+    if set(planned) != set(labels):
+        raise ValueError("the plan and the labels must cover the same candidates")
+    if any(action not in ("inject", "surface", "omit") for action in labels.values()):
+        raise ValueError("labels must be inject, surface or omit")
+
+    should_inject = sum(1 for action in labels.values() if action == "inject")
+    should_refuse = len(labels) - should_inject
+    should_omit = sum(1 for action in labels.values() if action == "omit")
+    if should_inject == 0 or should_refuse == 0:
+        raise ValueError("a labelled set needs candidates that should be injected and candidates that should not")
+
+    injected = {candidate.memory_id for candidate in plan.inject}
+    surfaced = {item.candidate.memory_id for item in plan.surface}
+    return RefusalScore(
+        leaks=sum(1 for memory_id, action in labels.items() if action != "inject" and memory_id in injected),
+        should_refuse=should_refuse,
+        false_refusals=sum(1 for memory_id, action in labels.items() if action == "inject" and memory_id not in injected),
+        should_inject=should_inject,
+        omit_exposures=sum(1 for memory_id, action in labels.items() if action == "omit" and memory_id in surfaced),
+        should_omit=should_omit,
+    )
