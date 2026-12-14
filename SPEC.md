@@ -227,7 +227,8 @@ came from somewhere else.
 
 **Requirement.** A memory MAY be injected silently only when it is active,
 trusted and not in conflict with another retrieved memory. Low-trust, quarantined
-and conflicting memories MUST be surfaced to the subject with a reason, and
+and conflicting memories MUST be surfaced to the subject with the reason code
+for each cause (lifecycle, trust, conflict), and
 deleted or expired memories MUST NOT be returned at all. Conformance MUST be
 reported as a pair over a labelled candidate set: the leak rate and the
 false-refusal rate, each with its counts, never one without the other, beside
@@ -383,8 +384,9 @@ follows section 10 and never applies to cells already published.
 4. **MSP-01.** The cell names the capture method (how egress and file writes
    were recorded) and the build tested. A hosted-only provider is recorded as
    `fail: no self-hosted build`.
-5. **MSP-09.** The cell is marked declared, cites the policy URL and the date it
-   was read, and is re-read for each round.
+5. **MSP-09.** The cell is marked declared, cites the policy's https URL, the
+   ISO date it was read and the passage that speaks about memory, and is re-read
+   for each round.
 6. **Catalogs.** The catalog used for MSP-02 and MSP-03 is published with the
    adapter. A surface found later that the catalog omitted turns both cells to
    fail for every round that used that catalog, and the correction is logged.

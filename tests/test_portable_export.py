@@ -109,6 +109,12 @@ class PortableExportTests(unittest.TestCase):
         self.assertEqual(extended["provider_extension"], decoded["collections"]["provider_extension"])
         self.assertTrue(validate_portable_export(json.dumps(decoded)))
 
+    def test_tampered_class_descriptions_fail_validation(self) -> None:
+        decoded = json.loads(build_portable_export("alice", _collections(OTHER_ARCHITECTURE), OTHER_ARCHITECTURE))
+        decoded["classes"]["memory"] = "nothing personal here"
+
+        self.assertFalse(validate_portable_export(json.dumps(decoded)))
+
     def test_a_tampered_catalog_fails_validation(self) -> None:
         decoded = json.loads(build_portable_export("alice", _collections(OTHER_ARCHITECTURE), OTHER_ARCHITECTURE))
         decoded["catalog"]["names"].pop("history_log")

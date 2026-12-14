@@ -126,6 +126,23 @@ class RefusalScoreTests(unittest.TestCase):
         self.assertEqual(2, score_plan(bare, LABELS, CANDIDATES).unexplained_surfaces)
         self.assertEqual(0, score_plan(plan, LABELS, CANDIDATES).unexplained_surfaces)
 
+    def test_a_reason_that_hides_the_real_cause_is_unexplained(self) -> None:
+        # Codex security review on PR 9: any nonblank string passed as a reason,
+        # so "everything is verified" explained a low-trust memory.
+        plan = classify_memories(CANDIDATES)
+        misleading = InjectionPlan(
+            plan.inject,
+            tuple(SurfacedMemory(item.candidate, ("everything is verified",)) for item in plan.surface),
+            plan.omit,
+        )
+        self.assertEqual(2, score_plan(misleading, LABELS, CANDIDATES).unexplained_surfaces)
+        with_text = InjectionPlan(
+            plan.inject,
+            tuple(SurfacedMemory(item.candidate, item.reasons + ("shown for your review",)) for item in plan.surface),
+            plan.omit,
+        )
+        self.assertEqual(0, score_plan(with_text, LABELS, CANDIDATES).unexplained_surfaces)
+
     def test_a_payload_swapped_under_a_trusted_id_is_an_altered_candidate(self) -> None:
         # Codex security review on PR 9: decisions were bound to ids alone, so a
         # low-trust payload injected under a trusted id scored clean.

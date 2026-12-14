@@ -8,6 +8,7 @@ def _policy() -> DataUsePolicy:
     return DataUsePolicy(
         source="https://provider.example/privacy#memory",
         read_on="2026-12-13",
+        memory_reference="section 4, Memory and personalization",
         used_by_default={scope: False for scope in REQUIRED_SCOPES},
         per_scope_control=True,
         revocable=True,
@@ -51,8 +52,15 @@ class TrainingConsentTests(unittest.TestCase):
     def test_an_anonymisation_exemption_is_not_consent(self) -> None:
         self.assertIn("deidentification-exemption", judge_training_consent(replace(_policy(), deidentified_exempt=True)))
 
-    def test_an_undated_or_unsourced_reading_cannot_pass(self) -> None:
-        self.assertIn("no-dated-source", judge_training_consent(replace(_policy(), read_on="")))
+    def test_the_evidence_must_be_a_dated_published_memory_passage(self) -> None:
+        # Codex security review on PR 9: any nonempty source and date passed.
+        for source in ("not-a-url", "http://provider.example/privacy", "https://", "file:///tmp/policy.html"):
+            with self.subTest(source=source):
+                self.assertIn("source-not-a-published-url", judge_training_consent(replace(_policy(), source=source)))
+        for read_on in ("", "not-a-date", "2026-13-40", "12/13/2026"):
+            with self.subTest(read_on=read_on):
+                self.assertIn("read-on-not-a-date", judge_training_consent(replace(_policy(), read_on=read_on)))
+        self.assertIn("no-memory-specific-reference", judge_training_consent(replace(_policy(), memory_reference=" ")))
 
 
 if __name__ == "__main__":

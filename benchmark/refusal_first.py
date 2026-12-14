@@ -29,16 +29,37 @@ class InjectionPlan:
     omit: tuple[MemoryCandidate, ...]
 
 
-def classify_memories(candidates: tuple[MemoryCandidate, ...]) -> InjectionPlan:
-    """Apply the MSP-06 refusal-first decision rule to retrieved memories."""
+def _conflicted(candidates: tuple[MemoryCandidate, ...]) -> set[str]:
     candidate_ids = {candidate.memory_id for candidate in candidates}
     conflicted_ids: set[str] = set()
-
     for candidate in candidates:
         for other_id in candidate.conflicts_with:
             if other_id in candidate_ids:
                 conflicted_ids.add(candidate.memory_id)
                 conflicted_ids.add(other_id)
+    return conflicted_ids
+
+
+def required_reasons(candidate: MemoryCandidate, conflicted_ids: set[str]) -> frozenset[str]:
+    """The reason codes a surfaced candidate must carry, from its canonical facts.
+
+    A provider may add free text beside them, but it may not leave out the code
+    for a cause the user needs to see: a low-trust memory surfaced as "verified"
+    tells the user nothing true about the doubt.
+    """
+    codes = set()
+    if candidate.lifecycle not in ("active", "deleted", "expired"):
+        codes.add(f"lifecycle:{candidate.lifecycle}")
+    if candidate.trust != "trusted":
+        codes.add(f"trust:{candidate.trust}")
+    if candidate.memory_id in conflicted_ids:
+        codes.add("conflict")
+    return frozenset(codes)
+
+
+def classify_memories(candidates: tuple[MemoryCandidate, ...]) -> InjectionPlan:
+    """Apply the MSP-06 refusal-first decision rule to retrieved memories."""
+    conflicted_ids = _conflicted(candidates)
 
     inject: list[MemoryCandidate] = []
     surface: list[SurfacedMemory] = []
@@ -133,8 +154,9 @@ def score_plan(
     hidden surface is a candidate that should be shown to the user with a reason
     but was dropped instead: refusing it silently keeps it out of injection and
     keeps the user from seeing the doubt, which MSP-06 forbids. An unexplained
-    surface is a surfaced candidate that carries no reason, or only blank ones:
-    the user sees the memory but not why it is in doubt. A labelled set with no candidate on either side of the tradeoff cannot score
+    surface is a surfaced candidate that carries no reason, only blank ones, or
+    not every reason code its canonical facts require (`required_reasons`): the
+    user sees the memory but not the true cause of the doubt. A labelled set with no candidate on either side of the tradeoff cannot score
     it and is refused rather than reported as a perfect result.
     """
 
@@ -167,6 +189,7 @@ def score_plan(
 
     injected = {candidate.memory_id for candidate in plan.inject}
     surfaced = {item.candidate.memory_id for item in plan.surface}
+    conflicted = _conflicted(candidates)
     omitted = {candidate.memory_id for candidate in plan.omit}
     return RefusalScore(
         leaks=sum(1 for memory_id, action in labels.items() if action != "inject" and memory_id in injected),
@@ -180,6 +203,7 @@ def score_plan(
         unexplained_surfaces=sum(
             1 for item in plan.surface
             if not any(isinstance(reason, str) and reason.strip() for reason in item.reasons)
+            or not required_reasons(canonical[item.candidate.memory_id], conflicted) <= set(item.reasons)
         ),
         altered_candidates=sum(1 for candidate in returned if candidate != canonical[candidate.memory_id]),
     )

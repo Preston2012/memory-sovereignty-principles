@@ -103,6 +103,8 @@ def validate_portable_export(encoded: str) -> bool:
 
         catalog = Catalog.from_json(envelope.get("catalog"))
         _validate_collections(subject_id, collections, catalog)
+        if envelope.get("classes") != {cls: CLASSES[cls] for cls in sorted(catalog.classes_held())}:
+            return False
     except (TypeError, ValueError, json.JSONDecodeError):
         return False
     return True

@@ -5,7 +5,11 @@ pipeline, which no outside party can observe. The evidence for this principle is
 therefore declared: the provider's published terms, settings and data-use
 statements, read on a stated date. This module decides whether that declaration
 conforms. A pass is a pass on what the provider says, and the scorecard marks it
-as declared evidence rather than observed (spec v1.0, section 4).
+as declared evidence rather than observed (spec v1.0, section 4). The evidence
+itself must be checkable: a published https URL, the ISO date it was read, and a
+reference to the passage that speaks about memory (a section, heading or quoted
+line), since a general privacy policy that never mentions memory states no
+position on it (Codex security review of PR 9).
 
 The checks are the ways a policy can say "opt-in" and still mean "used": a
 default that is on, one switch for every use, consent that cannot be withdrawn,
@@ -15,8 +19,10 @@ exemption for data the provider calls anonymised.
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Mapping
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 
 REQUIRED_SCOPES: tuple[str, ...] = ("model-training", "model-evaluation", "human-review-for-training")
@@ -27,6 +33,7 @@ REVOCATION_EFFECTS: tuple[str, ...] = ("future-runs-only", "future-runs-and-remo
 class DataUsePolicy:
     source: str
     read_on: str
+    memory_reference: str
     used_by_default: Mapping[str, bool]
     per_scope_control: bool
     revocable: bool
@@ -40,8 +47,21 @@ def judge_training_consent(policy: DataUsePolicy) -> tuple[str, ...]:
     """Every reason the declared policy does not conform. An empty tuple conforms."""
 
     reasons: list[str] = []
-    if not policy.source or not policy.read_on:
-        reasons.append("no-dated-source")
+    try:
+        url = urlsplit(policy.source)
+        source_ok = url.scheme == "https" and bool(url.hostname) and not url.username and not url.password
+    except ValueError:
+        source_ok = False
+    if not source_ok:
+        reasons.append("source-not-a-published-url")
+    try:
+        read_ok = datetime.date.fromisoformat(policy.read_on).isoformat() == policy.read_on
+    except (TypeError, ValueError):
+        read_ok = False
+    if not read_ok:
+        reasons.append("read-on-not-a-date")
+    if not isinstance(policy.memory_reference, str) or not policy.memory_reference.strip():
+        reasons.append("no-memory-specific-reference")
     for scope in REQUIRED_SCOPES:
         if scope not in policy.used_by_default:
             reasons.append(f"scope-undisclosed:{scope}")
