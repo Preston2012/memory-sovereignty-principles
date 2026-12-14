@@ -113,11 +113,24 @@ class RefusalScoreTests(unittest.TestCase):
         self.assertEqual(2, score.hidden_surfaces)
         self.assertEqual(0, score_plan(plan, LABELS).hidden_surfaces)
 
+    def test_a_surfaced_memory_with_no_reason_is_unexplained(self) -> None:
+        # Codex review on PR 9: surfacing the right memories with no reason
+        # scored the same as the reference plan.
+        plan = classify_memories(CANDIDATES)
+        bare = InjectionPlan(
+            plan.inject,
+            tuple(SurfacedMemory(item.candidate, reasons) for item, reasons in zip(plan.surface, ((), ("  ",)))),
+            plan.omit,
+        )
+
+        self.assertEqual(2, score_plan(bare, LABELS).unexplained_surfaces)
+        self.assertEqual(0, score_plan(plan, LABELS).unexplained_surfaces)
+
     def test_the_published_form_carries_both_rates_and_their_counts(self) -> None:
         report = score_plan(classify_memories(CANDIDATES), LABELS).report()
 
         for key in ("leak_rate", "false_refusal_rate", "leaks", "false_refusals", "should_inject", "should_refuse",
-                    "omit_exposures", "hidden_surfaces"):
+                    "omit_exposures", "hidden_surfaces", "unexplained_surfaces"):
             self.assertIn(key, report)
 
     def test_a_one_sided_labelled_set_cannot_be_scored(self) -> None:

@@ -82,8 +82,10 @@ def check_catalog(catalog: Catalog, scope: Iterable[str], always_held: Iterable[
     for name, cls in catalog.names.items():
         if not isinstance(name, str) or not name:
             raise ValueError("catalog names must be non-empty strings")
-        if cls not in CLASSES:
+        if not isinstance(cls, str) or cls not in CLASSES:
             raise ValueError(f"catalog maps {name} to unknown class {cls!r}")
+    if not all(isinstance(c, str) for c in catalog.not_held):
+        raise ValueError("catalog not_held must be class names")
     unknown = sorted(c for c in catalog.not_held if c not in CLASSES)
     if unknown:
         raise ValueError(f"catalog declares unknown classes not held: {', '.join(unknown)}")

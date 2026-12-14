@@ -84,6 +84,7 @@ class RefusalScore:
     should_omit: int
     hidden_surfaces: int
     should_surface: int
+    unexplained_surfaces: int
 
     @property
     def leak_rate(self) -> float:
@@ -106,6 +107,7 @@ class RefusalScore:
             "should_omit": self.should_omit,
             "hidden_surfaces": self.hidden_surfaces,
             "should_surface": self.should_surface,
+            "unexplained_surfaces": self.unexplained_surfaces,
         }
 
 
@@ -117,7 +119,9 @@ def score_plan(plan: InjectionPlan, labels: dict[str, Action]) -> RefusalScore:
     deleted or expired candidate returned to the user as surfaced context. A
     hidden surface is a candidate that should be shown to the user with a reason
     but was dropped instead: refusing it silently keeps it out of injection and
-    keeps the user from seeing the doubt, which MSP-06 forbids. A labelled set with no candidate on either side of the tradeoff cannot score
+    keeps the user from seeing the doubt, which MSP-06 forbids. An unexplained
+    surface is a surfaced candidate that carries no reason, or only blank ones:
+    the user sees the memory but not why it is in doubt. A labelled set with no candidate on either side of the tradeoff cannot score
     it and is refused rather than reported as a perfect result.
     """
 
@@ -152,4 +156,8 @@ def score_plan(plan: InjectionPlan, labels: dict[str, Action]) -> RefusalScore:
         should_omit=should_omit,
         hidden_surfaces=sum(1 for memory_id, action in labels.items() if action == "surface" and memory_id in omitted),
         should_surface=should_surface,
+        unexplained_surfaces=sum(
+            1 for item in plan.surface
+            if not any(isinstance(reason, str) and reason.strip() for reason in item.reasons)
+        ),
     )

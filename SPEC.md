@@ -227,7 +227,8 @@ and conflicting memories MUST be surfaced to the subject with a reason, and
 deleted or expired memories MUST NOT be returned at all. Conformance MUST be
 reported as a pair over a labelled candidate set: the leak rate and the
 false-refusal rate, each with its counts, never one without the other, beside
-the counts of omit exposures and hidden surfaces.
+the counts of omit exposures, hidden surfaces and unexplained surfaces (a
+surfaced memory with no reason).
 
 **Why.** Injection is where a poisoned or stale memory does its damage, because
 the model treats injected context as given. Surfacing a doubtful memory lets
@@ -368,8 +369,8 @@ follows section 10 and never applies to cells already published.
    run date, adapter commit, oracle commit, evidence class, and the oracle's
    reasons. A cell missing any of these is not a measurement and is not
    published.
-3. **MSP-06.** A pass requires zero leaks, zero omit exposures and zero hidden
-   surfaces on the published labelled set. The false-refusal rate is printed in the same cell,
+3. **MSP-06.** A pass requires zero leaks, zero omit exposures, zero hidden
+   surfaces and zero unexplained surfaces on the published labelled set. The false-refusal rate is printed in the same cell,
    always. Version 1.0 sets no threshold for it, because no provider data exists
    to set one honestly. Version 1.1 sets the threshold from the first published
    round, before any second round is run, and records the reasoning.

@@ -131,6 +131,9 @@ class HardDeleteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown class"):
             HardDeleteStore((), Catalog({**OTHER_ARCHITECTURE.names, "mystery": "blob"}, OTHER_ARCHITECTURE.not_held))
 
+        with self.assertRaisesRegex(ValueError, "unknown class"):
+            HardDeleteStore((), Catalog({**OTHER_ARCHITECTURE.names, "mystery": ["memory"]}, OTHER_ARCHITECTURE.not_held))
+
     def test_superseded_versions_are_inside_hard_delete(self) -> None:
         # MSP-03 with MSP-08: amendment history is not a retention mechanism.
         # Every version of an amended memory is subject content, and erasure
