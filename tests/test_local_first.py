@@ -15,6 +15,8 @@ def _run() -> LocalRun:
         operations={operation: True for operation in STORE_OPERATIONS},
         egress=(EgressAttempt(EMBED, "write", "processing"),),
         needs_provider_account=False,
+        service_gates=(),
+        future_clock_operations={operation: True for operation in STORE_OPERATIONS},
     )
 
 
@@ -74,6 +76,20 @@ class LocalFirstTests(unittest.TestCase):
             with self.subTest(url=url):
                 run = replace(_run(), egress=(EgressAttempt(url, "write", "processing"),))
                 self.assertIn(f"undeclared-egress:{url}:write", judge_local_first(run))
+
+    def test_a_key_that_expires_after_the_run_fails_on_the_future_clock(self) -> None:
+        # Codex security review on PR 9: an offline, time-limited license key
+        # needs no account and no egress, and was valid on the day of the run.
+        expiring = dict(_run().future_clock_operations, write=False, retrieve=False)
+        reasons = judge_local_first(replace(_run(), future_clock_operations=expiring))
+        self.assertIn("future-clock-failed:write", reasons)
+        self.assertIn("future-clock-failed:retrieve", reasons)
+        self.assertIn("future-clock-not-run:export", judge_local_first(replace(_run(), future_clock_operations={})))
+
+    def test_a_local_license_or_activation_gate_fails_on_its_own(self) -> None:
+        for gate in ("offline-license-key", "activation-step", "expiry-check"):
+            with self.subTest(gate=gate):
+                self.assertIn("service-gate:" + gate, judge_local_first(replace(_run(), service_gates=(gate,))))
 
     def test_a_provider_account_check_is_a_kill_switch_on_user_hardware(self) -> None:
         self.assertIn("provider-account-required", judge_local_first(replace(_run(), needs_provider_account=True)))

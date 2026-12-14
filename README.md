@@ -31,7 +31,7 @@ review, because we chose the prompts and decided what to act on.
 ## Status
 
 Run it yourself: `python -m unittest discover -s tests -v`, stdlib Python 3.12,
-no install step. 84 tests green on 2026-12-13 for version 1.0.
+no install step. 86 tests green on 2026-12-13 for version 1.0.
 
 | principle | contract and test | evidence class | scored against a provider |
 |---|---|---|---|

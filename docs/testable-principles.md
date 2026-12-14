@@ -146,7 +146,7 @@ verification, and the same versions on a declared surface are erased.
 python -m unittest discover -s tests -v
 ```
 
-84 tests across ten principle slices as of spec version 1.0, 2026-12-13. That
+86 tests across ten principle slices as of spec version 1.0, 2026-12-13. That
 number moves only when `benchmark/` or `tests/` changes, so a reader who checks
 out a later commit should expect a different one and should trust their own run
 over this sentence.

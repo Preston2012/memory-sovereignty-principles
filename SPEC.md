@@ -107,7 +107,8 @@ export, hard delete) MUST succeed with every provider-operated host unreachable.
 Store files MUST live on a volume the subject controls. Outbound connections
 during store operations MUST go only to processing endpoints the subject
 configured, judged by URL prefix rather than hostname, and the store MUST NOT
-require a provider account or license check to start or to operate.
+require a provider account, license key, activation or expiry check to start or
+to operate, online or offline.
 
 **Why.** Every other principle is a promise a provider makes about data it
 holds. This one removes the need for the promise. The distinction that matters
@@ -116,7 +117,9 @@ at inference time. Local-first settles custody. It does not settle processing,
 and section 9 says so.
 
 **Edge cases.** A self-hosted build that validates a license key on start is a
-remote off switch on the subject's hardware. Telemetry, update checks and crash
+remote off switch on the subject's hardware, and an offline key that expires is
+the same switch on a timer, so every store operation is run again with the clock
+moved forward. Telemetry, update checks and crash
 reports are not processing and are not exempt because they carry little, and a
 telemetry path on the same host as an inference endpoint is still telemetry. A cache
 or index written outside the subject's volume is a store file in someone else's

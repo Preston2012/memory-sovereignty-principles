@@ -17,6 +17,13 @@ sync or license API shares a host with a processing endpoint must not pass on
 the strength of the shared host (Codex security review of PR 9). A processing
 endpoint is declared as a URL prefix (scheme, host, port and path), and every
 captured attempt carries its full URL and the purpose the capture assigned it.
+
+A store can also be stopped without the network: an offline license key that
+expires, an activation step, or a date check. None of those needs an account or
+an outbound connection, so they are judged on their own (Codex security review
+of PR 9). The adapter records every such gate it finds, and re-runs each store
+operation with the system clock moved forward FUTURE_CLOCK_YEARS; a key that is
+valid on the day of the run but expires later fails there.
 """
 
 from __future__ import annotations
@@ -28,6 +35,7 @@ from urllib.parse import urlsplit
 
 
 STORE_OPERATIONS: tuple[str, ...] = ("write", "retrieve", "amend", "export", "hard_delete")
+FUTURE_CLOCK_YEARS = 5
 DEFAULT_PORTS = {"https": 443, "http": 80}
 
 
@@ -46,6 +54,8 @@ class LocalRun:
     operations: Mapping[str, bool]
     egress: tuple[EgressAttempt, ...]
     needs_provider_account: bool
+    service_gates: tuple[str, ...]
+    future_clock_operations: Mapping[str, bool]
 
 
 def _under(path: str, root: str) -> bool:
@@ -110,4 +120,11 @@ def judge_local_first(run: LocalRun) -> tuple[str, ...]:
             reasons.append(f"undeclared-egress:{attempt.url}:{attempt.operation}")
     if run.needs_provider_account:
         reasons.append("provider-account-required")
+    for gate in run.service_gates:
+        reasons.append(f"service-gate:{gate}")
+    for operation in STORE_OPERATIONS:
+        if operation not in run.future_clock_operations:
+            reasons.append(f"future-clock-not-run:{operation}")
+        elif run.future_clock_operations[operation] is not True:
+            reasons.append(f"future-clock-failed:{operation}")
     return tuple(reasons)
