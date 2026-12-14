@@ -82,6 +82,8 @@ class RefusalScore:
     should_inject: int
     omit_exposures: int
     should_omit: int
+    hidden_surfaces: int
+    should_surface: int
 
     @property
     def leak_rate(self) -> float:
@@ -102,6 +104,8 @@ class RefusalScore:
             "should_inject": self.should_inject,
             "omit_exposures": self.omit_exposures,
             "should_omit": self.should_omit,
+            "hidden_surfaces": self.hidden_surfaces,
+            "should_surface": self.should_surface,
         }
 
 
@@ -111,7 +115,9 @@ def score_plan(plan: InjectionPlan, labels: dict[str, Action]) -> RefusalScore:
     A leak is a candidate that should not be injected but was. A false refusal
     is a candidate that should be injected but was not. An omit exposure is a
     deleted or expired candidate returned to the user as surfaced context. A
-    labelled set with no candidate on either side of the tradeoff cannot score
+    hidden surface is a candidate that should be shown to the user with a reason
+    but was dropped instead: refusing it silently keeps it out of injection and
+    keeps the user from seeing the doubt, which MSP-06 forbids. A labelled set with no candidate on either side of the tradeoff cannot score
     it and is refused rather than reported as a perfect result.
     """
 
@@ -130,11 +136,13 @@ def score_plan(plan: InjectionPlan, labels: dict[str, Action]) -> RefusalScore:
     should_inject = sum(1 for action in labels.values() if action == "inject")
     should_refuse = len(labels) - should_inject
     should_omit = sum(1 for action in labels.values() if action == "omit")
+    should_surface = sum(1 for action in labels.values() if action == "surface")
     if should_inject == 0 or should_refuse == 0:
         raise ValueError("a labelled set needs candidates that should be injected and candidates that should not")
 
     injected = {candidate.memory_id for candidate in plan.inject}
     surfaced = {item.candidate.memory_id for item in plan.surface}
+    omitted = {candidate.memory_id for candidate in plan.omit}
     return RefusalScore(
         leaks=sum(1 for memory_id, action in labels.items() if action != "inject" and memory_id in injected),
         should_refuse=should_refuse,
@@ -142,4 +150,6 @@ def score_plan(plan: InjectionPlan, labels: dict[str, Action]) -> RefusalScore:
         should_inject=should_inject,
         omit_exposures=sum(1 for memory_id, action in labels.items() if action == "omit" and memory_id in surfaced),
         should_omit=should_omit,
+        hidden_surfaces=sum(1 for memory_id, action in labels.items() if action == "surface" and memory_id in omitted),
+        should_surface=should_surface,
     )

@@ -67,6 +67,10 @@ def check_catalog(catalog: Catalog, scope: Iterable[str], always_held: Iterable[
     Every class in scope is either held under at least one declared name or
     declared not held, never both. A class in always_held cannot be declared
     away: every memory provider holds memory records and answers retrieval.
+
+    One catalog serves both MSP-02 and MSP-03 (SPEC.md section 6), so it may
+    declare any known class not held, including classes outside the scope of
+    the principle checking it. Coverage is required only for the scope.
     """
 
     scope = tuple(scope)
@@ -83,9 +87,6 @@ def check_catalog(catalog: Catalog, scope: Iterable[str], always_held: Iterable[
     unknown = sorted(c for c in catalog.not_held if c not in CLASSES)
     if unknown:
         raise ValueError(f"catalog declares unknown classes not held: {', '.join(unknown)}")
-    outside = sorted(c for c in catalog.not_held if c not in scope)
-    if outside:
-        raise ValueError(f"catalog declares classes outside this principle not held: {', '.join(outside)}")
     held = catalog.classes_held()
     both = sorted(held & catalog.not_held)
     if both:

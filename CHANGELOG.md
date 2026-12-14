@@ -25,7 +25,10 @@ scored under it or under any earlier draft.
 - `benchmark/capability.py`: six capability classes and the provider catalog
   shared by MSP-02 and MSP-03.
 - MSP-06 paired score (`score_plan`): leak rate and false-refusal rate, each with
-  counts, never published apart.
+  counts, never published apart, beside omit exposures and hidden surfaces (a
+  memory that should be shown with a reason but was dropped).
+- Licenses: the spec text under CC BY 4.0 (`LICENSE-CC-BY-4.0`), the code under
+  MIT (`LICENSE`).
 - A test for the MSP-03 and MSP-08 interaction: superseded versions are erased
   with the rest, and a history surface outside the catalog fails.
 
@@ -38,6 +41,12 @@ scored under it or under any earlier draft.
 - `docs/steel-man.md`, `docs/benchmark-harness.md` and
   `docs/testable-principles.md` record what version 1.0 fixed and what it did
   not. The original concessions are kept as written.
+
+**From review.** Codex review of the 1.0 pull request found two gaps, both
+fixed with a test that fails on the earlier code: a catalog shared by MSP-02 and
+MSP-03, as section 6 requires, was refused by the export check when it disclaimed
+an index class; and a provider that dropped every doubtful memory instead of
+showing it scored the same as a conforming one.
 
 **Why these changes and not others.** Each answers a criticism this repository
 had already conceded in public, or a gap it had already named. The one

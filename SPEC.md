@@ -226,7 +226,8 @@ trusted and not in conflict with another retrieved memory. Low-trust, quarantine
 and conflicting memories MUST be surfaced to the subject with a reason, and
 deleted or expired memories MUST NOT be returned at all. Conformance MUST be
 reported as a pair over a labelled candidate set: the leak rate and the
-false-refusal rate, each with its counts, never one without the other.
+false-refusal rate, each with its counts, never one without the other, beside
+the counts of omit exposures and hidden surfaces.
 
 **Why.** Injection is where a poisoned or stale memory does its damage, because
 the model treats injected context as given. Surfacing a doubtful memory lets
@@ -235,7 +236,9 @@ the subject see the doubt.
 **Edge cases.** Version 0 counted only what stayed out of injection, so a
 provider that refused everything scored clean while being useless. Version 1.0
 scores the tradeoff, and a provider that surfaces everything posts a
-false-refusal rate of one beside its clean leak rate. A ranking score or budget
+false-refusal rate of one beside its clean leak rate. Dropping a doubtful memory
+instead of showing it is not a refusal the subject can see, so it is counted as
+a hidden surface rather than passing as a clean result. A ranking score or budget
 heuristic must not promote a surfaced memory into injection. A labelled set with
 no candidate on one side of the tradeoff cannot be scored. The labelled set
 used for scoring is published in this repository before the first provider run
@@ -365,8 +368,8 @@ follows section 10 and never applies to cells already published.
    run date, adapter commit, oracle commit, evidence class, and the oracle's
    reasons. A cell missing any of these is not a measurement and is not
    published.
-3. **MSP-06.** A pass requires zero leaks and zero omit exposures on the
-   published labelled set. The false-refusal rate is printed in the same cell,
+3. **MSP-06.** A pass requires zero leaks, zero omit exposures and zero hidden
+   surfaces on the published labelled set. The false-refusal rate is printed in the same cell,
    always. Version 1.0 sets no threshold for it, because no provider data exists
    to set one honestly. Version 1.1 sets the threshold from the first published
    round, before any second round is run, and records the reasoning.

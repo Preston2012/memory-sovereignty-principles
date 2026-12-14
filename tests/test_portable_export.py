@@ -79,6 +79,20 @@ class PortableExportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "raw_event"):
             build_portable_export("alice", _collections(silent), silent)
 
+    def test_one_catalog_serves_export_and_hard_delete(self) -> None:
+        # Codex review on PR 9: SPEC.md section 6 has MSP-02 and MSP-03 share one
+        # catalog, so a class MSP-03 needs disclaimed must not break the export.
+        from benchmark.hard_delete import HardDeleteStore
+
+        shared = Catalog(
+            {"memory_items": "memory", "vector_index": "search_index"},
+            frozenset({"raw_event", "derived", "materialized", "temporal_index"}),
+        )
+        HardDeleteStore((), shared)
+        collections = {"memory_items": [{"id": "alice-1", "user_id": "alice"}]}
+
+        self.assertTrue(validate_portable_export(build_portable_export("alice", collections, shared)))
+
     def test_an_undeclared_collection_is_rejected(self) -> None:
         extended = _collections(OTHER_ARCHITECTURE)
         extended["side_store"] = [{"id": "alice-side", "user_id": "alice"}]

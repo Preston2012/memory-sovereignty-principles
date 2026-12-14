@@ -31,7 +31,7 @@ review, because we chose the prompts and decided what to act on.
 ## Status
 
 Run it yourself: `python -m unittest discover -s tests -v`, stdlib Python 3.12,
-no install step. 75 tests green on 2026-12-13 for version 1.0.
+no install step. 77 tests green on 2026-12-13 for version 1.0.
 
 | principle | contract and test | evidence class | scored against a provider |
 |---|---|---|---|
@@ -87,5 +87,14 @@ changelog.
 - **[Demiurge](https://github.com/Preston2012/demi).** The open-source memory engine these principles came out of. It will be scored first under the version 1.0 rubric and its result published whatever it is; its author expects it to fail some principles on that first run. Its author also wrote this spec, which `docs/steel-man.md` treats as the independence problem it is.
 - **[Ouroboros](https://github.com/Preston2012/ouroboros).** The governance architecture document. The personal companion privacy commitments in §III are what this spec operationalizes.
 - **[AI Council](https://github.com/Preston2012/ai-council).** The multi-model orchestration methodology used to draft and audit this spec.
+
+## License
+
+The spec text (`SPEC.md`, `principles/`, `docs/`, `README.md`, `CHANGELOG.md`)
+is licensed under [CC BY 4.0](LICENSE-CC-BY-4.0): adopt it, adapt it, build on
+it, with attribution to "Memory Sovereignty Principles, Preston Winters". The
+code (`benchmark/`, `tests/`) is licensed under the [MIT License](LICENSE).
+
+---
 
 [Preston Winters](https://github.com/Preston2012). Solo. [preston@winterscode.com](mailto:preston@winterscode.com).

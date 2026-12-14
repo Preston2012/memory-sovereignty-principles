@@ -101,10 +101,23 @@ class RefusalScoreTests(unittest.TestCase):
 
         self.assertEqual(1, score_plan(exposed, LABELS).omit_exposures)
 
+    def test_dropping_a_memory_that_should_be_shown_is_a_hidden_surface(self) -> None:
+        # Codex review on PR 9: a provider that injects correctly but drops every
+        # doubtful memory instead of showing it scored the same as the reference.
+        plan = classify_memories(CANDIDATES)
+        hiding = InjectionPlan(plan.inject, (), plan.omit + tuple(item.candidate for item in plan.surface))
+
+        score = score_plan(hiding, LABELS)
+
+        self.assertEqual((0, 0, 0), (score.leaks, score.false_refusals, score.omit_exposures))
+        self.assertEqual(2, score.hidden_surfaces)
+        self.assertEqual(0, score_plan(plan, LABELS).hidden_surfaces)
+
     def test_the_published_form_carries_both_rates_and_their_counts(self) -> None:
         report = score_plan(classify_memories(CANDIDATES), LABELS).report()
 
-        for key in ("leak_rate", "false_refusal_rate", "leaks", "false_refusals", "should_inject", "should_refuse"):
+        for key in ("leak_rate", "false_refusal_rate", "leaks", "false_refusals", "should_inject", "should_refuse",
+                    "omit_exposures", "hidden_surfaces"):
             self.assertIn(key, report)
 
     def test_a_one_sided_labelled_set_cannot_be_scored(self) -> None:
