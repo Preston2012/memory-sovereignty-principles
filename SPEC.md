@@ -80,6 +80,14 @@ evidence classes.
   stated date and cited by URL. The oracle judges the statement. A pass is a
   commitment the provider can be held to, not a measurement of what it does.
 
+Observed and declared records are claims made by the adapter that gathered
+them, and no code can tell a faithful record from a fabricated one. So every
+such record names the person who reviewed it against its source (the run, or
+the cited page), the oracle refuses a record with no reviewer, and the cell
+publishes the reviewer's name. The oracles still check everything code can
+check (URLs, dates, every expiry date and gate found, the clock samples); the
+reviewer answers for what only a reader can judge.
+
 | principle | evidence class | oracle | proof |
 |---|---|---|---|
 | MSP-01 local-first | observed | `benchmark/local_first.py` | `tests/test_local_first.py` |

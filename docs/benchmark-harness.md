@@ -96,7 +96,7 @@ What an outside party can reproduce today, in full:
 python -m unittest discover -s tests -v
 ```
 
-88 tests across ten principle slices, green on 2026-12-13 for spec version 1.0.
+91 tests across ten principle slices, green on 2026-12-13 for spec version 1.0.
 Nothing about that run says anything about any provider. It says the contracts
 are decidable and self-consistent.
 

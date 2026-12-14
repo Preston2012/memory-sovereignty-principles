@@ -9,6 +9,8 @@ def _policy() -> DataUsePolicy:
         source="https://provider.example/privacy#memory",
         read_on="2026-12-13",
         memory_reference="section 4, Memory and personalization",
+        memory_excerpt="We do not use your saved memories to train our models unless you turn this on.",
+        reviewed_by="reviewer-1",
         used_by_default={scope: False for scope in REQUIRED_SCOPES},
         per_scope_control=True,
         revocable=True,
@@ -61,6 +63,13 @@ class TrainingConsentTests(unittest.TestCase):
             with self.subTest(read_on=read_on):
                 self.assertIn("read-on-not-a-date", judge_training_consent(replace(_policy(), read_on=read_on)))
         self.assertIn("no-memory-specific-reference", judge_training_consent(replace(_policy(), memory_reference=" ")))
+        self.assertIn("no-memory-excerpt", judge_training_consent(replace(_policy(), memory_excerpt="")))
+
+    def test_an_unreviewed_citation_does_not_pass(self) -> None:
+        # Codex security review on PR 9: a nonblank citation to an unrelated
+        # section passed; code cannot judge relevance, so a reviewer must.
+        cited = replace(_policy(), memory_reference="section 8, Cookie preferences", reviewed_by="")
+        self.assertIn("evidence-not-reviewed", judge_training_consent(cited))
 
 
 if __name__ == "__main__":

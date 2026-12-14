@@ -21,9 +21,15 @@ captured attempt carries its full URL and the purpose the capture assigned it.
 A store can also be stopped without the network: an offline license key that
 expires, an activation step, or a date check. None of those needs an account or
 an outbound connection, so they are judged on their own (Codex security review
-of PR 9). The adapter records every such gate it finds, and re-runs each store
-operation with the system clock moved forward FUTURE_CLOCK_YEARS; a key that is
-valid on the day of the run but expires later fails there.
+of PR 9). The adapter records every such gate it finds and every expiry date in
+the build's license material; any expiry at all fails, however far away, since
+a clock sample can only show that no gate fired at the times sampled. It also
+re-runs each store operation at every horizon in FUTURE_CLOCK_YEARS, which
+catches a gate the adapter did not find, within those horizons only.
+
+Observed evidence is a claim by the adapter that gathered it. Every cell built
+on it names the person who reviewed the record against the run (`reviewed_by`),
+and an unreviewed record does not pass (SPEC.md section 4).
 """
 
 from __future__ import annotations
@@ -35,7 +41,7 @@ from urllib.parse import urlsplit
 
 
 STORE_OPERATIONS: tuple[str, ...] = ("write", "retrieve", "amend", "export", "hard_delete")
-FUTURE_CLOCK_YEARS = 5
+FUTURE_CLOCK_YEARS: tuple[int, ...] = (1, 5, 25)
 DEFAULT_PORTS = {"https": 443, "http": 80}
 
 
@@ -55,7 +61,9 @@ class LocalRun:
     egress: tuple[EgressAttempt, ...]
     needs_provider_account: bool
     service_gates: tuple[str, ...]
-    future_clock_operations: Mapping[str, bool]
+    license_expiries: tuple[str, ...]
+    future_clock_operations: Mapping[int, Mapping[str, bool]]
+    reviewed_by: str
 
 
 def _under(path: str, root: str) -> bool:
@@ -122,9 +130,15 @@ def judge_local_first(run: LocalRun) -> tuple[str, ...]:
         reasons.append("provider-account-required")
     for gate in run.service_gates:
         reasons.append(f"service-gate:{gate}")
-    for operation in STORE_OPERATIONS:
-        if operation not in run.future_clock_operations:
-            reasons.append(f"future-clock-not-run:{operation}")
-        elif run.future_clock_operations[operation] is not True:
-            reasons.append(f"future-clock-failed:{operation}")
+    for expiry in run.license_expiries:
+        reasons.append(f"license-expiry:{expiry}")
+    for years in FUTURE_CLOCK_YEARS:
+        results = run.future_clock_operations.get(years, {})
+        for operation in STORE_OPERATIONS:
+            if operation not in results:
+                reasons.append(f"future-clock-not-run:{years}y:{operation}")
+            elif results[operation] is not True:
+                reasons.append(f"future-clock-failed:{years}y:{operation}")
+    if not isinstance(run.reviewed_by, str) or not run.reviewed_by.strip():
+        reasons.append("evidence-not-reviewed")
     return tuple(reasons)

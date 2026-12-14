@@ -44,7 +44,7 @@ scored under it or under any earlier draft.
   not. The original concessions are kept as written.
 
 **From review.** Codex code and security review of the 1.0 pull request found
-eight gaps, each fixed with a test that fails on the earlier code: a catalog
+ten gaps, each fixed with a test that fails on the earlier code: a catalog
 shared by MSP-02 and MSP-03, as section 6 requires, was refused by the export
 check when it disclaimed an index class; a provider that dropped every doubtful
 memory instead of showing it scored the same as a conforming one, and so did a
@@ -53,9 +53,12 @@ so a low-trust payload under a trusted id scored clean; MSP-01 judged egress by
 hostname, so telemetry on a processing endpoint's host passed; MSP-01 had no
 evidence for an offline license key that expires after the run; MSP-06 took any
 nonblank text as a reason, so "everything is verified" explained a low-trust
-memory; and MSP-09 took any nonempty source and date as evidence. A ninth, found
-in the same pass: an export's class descriptions were not checked against its
-catalog.
+memory; MSP-09 took any nonempty source and date as evidence; MSP-01 treated
+one clock sample as proof that no expiry existed; and MSP-09 accepted a citation
+to an unrelated section. One more, found in the same pass: an export's class
+descriptions were not checked against its catalog. The last two led to a general
+rule in section 4: observed and declared records name a human reviewer, because
+no code can tell a faithful record from a fabricated one.
 
 **Why these changes and not others.** Each answers a criticism this repository
 had already conceded in public, or a gap it had already named. The one

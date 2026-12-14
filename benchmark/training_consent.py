@@ -8,8 +8,10 @@ conforms. A pass is a pass on what the provider says, and the scorecard marks it
 as declared evidence rather than observed (spec v1.0, section 4). The evidence
 itself must be checkable: a published https URL, the ISO date it was read, and a
 reference to the passage that speaks about memory (a section, heading or quoted
-line), since a general privacy policy that never mentions memory states no
-position on it (Codex security review of PR 9).
+line) with its excerpt, since a general privacy policy that never mentions
+memory states no position on it (Codex security review of PR 9). Code cannot
+tell whether an excerpt is on the cited page or is about memory, so a named
+reviewer confirms both, and an unreviewed record does not pass.
 
 The checks are the ways a policy can say "opt-in" and still mean "used": a
 default that is on, one switch for every use, consent that cannot be withdrawn,
@@ -34,6 +36,8 @@ class DataUsePolicy:
     source: str
     read_on: str
     memory_reference: str
+    memory_excerpt: str
+    reviewed_by: str
     used_by_default: Mapping[str, bool]
     per_scope_control: bool
     revocable: bool
@@ -62,6 +66,10 @@ def judge_training_consent(policy: DataUsePolicy) -> tuple[str, ...]:
         reasons.append("read-on-not-a-date")
     if not isinstance(policy.memory_reference, str) or not policy.memory_reference.strip():
         reasons.append("no-memory-specific-reference")
+    if not isinstance(policy.memory_excerpt, str) or not policy.memory_excerpt.strip():
+        reasons.append("no-memory-excerpt")
+    if not isinstance(policy.reviewed_by, str) or not policy.reviewed_by.strip():
+        reasons.append("evidence-not-reviewed")
     for scope in REQUIRED_SCOPES:
         if scope not in policy.used_by_default:
             reasons.append(f"scope-undisclosed:{scope}")

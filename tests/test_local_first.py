@@ -1,7 +1,7 @@
 import unittest
 from dataclasses import replace
 
-from benchmark.local_first import STORE_OPERATIONS, EgressAttempt, LocalRun, judge_local_first
+from benchmark.local_first import FUTURE_CLOCK_YEARS, STORE_OPERATIONS, EgressAttempt, LocalRun, judge_local_first
 
 
 EMBED = "https://inference.user-chosen.example/v1/embeddings"
@@ -16,7 +16,9 @@ def _run() -> LocalRun:
         egress=(EgressAttempt(EMBED, "write", "processing"),),
         needs_provider_account=False,
         service_gates=(),
-        future_clock_operations={operation: True for operation in STORE_OPERATIONS},
+        license_expiries=(),
+        future_clock_operations={years: {op: True for op in STORE_OPERATIONS} for years in FUTURE_CLOCK_YEARS},
+        reviewed_by="reviewer-1",
     )
 
 
@@ -80,11 +82,21 @@ class LocalFirstTests(unittest.TestCase):
     def test_a_key_that_expires_after_the_run_fails_on_the_future_clock(self) -> None:
         # Codex security review on PR 9: an offline, time-limited license key
         # needs no account and no egress, and was valid on the day of the run.
-        expiring = dict(_run().future_clock_operations, write=False, retrieve=False)
-        reasons = judge_local_first(replace(_run(), future_clock_operations=expiring))
-        self.assertIn("future-clock-failed:write", reasons)
-        self.assertIn("future-clock-failed:retrieve", reasons)
-        self.assertIn("future-clock-not-run:export", judge_local_first(replace(_run(), future_clock_operations={})))
+        clock = {years: dict(ops) for years, ops in _run().future_clock_operations.items()}
+        clock[5]["write"] = False
+        reasons = judge_local_first(replace(_run(), future_clock_operations=clock))
+        self.assertIn("future-clock-failed:5y:write", reasons)
+        missing = {years: ops for years, ops in _run().future_clock_operations.items() if years != 25}
+        self.assertIn("future-clock-not-run:25y:export", judge_local_first(replace(_run(), future_clock_operations=missing)))
+
+    def test_any_license_expiry_fails_however_far_away(self) -> None:
+        # Codex security review on PR 9: a key expiring beyond every clock
+        # sample passed; an expiry found in the license material now fails.
+        reasons = judge_local_first(replace(_run(), license_expiries=("2061-01-01",)))
+        self.assertIn("license-expiry:2061-01-01", reasons)
+
+    def test_an_unreviewed_record_does_not_pass(self) -> None:
+        self.assertIn("evidence-not-reviewed", judge_local_first(replace(_run(), reviewed_by=" ")))
 
     def test_a_local_license_or_activation_gate_fails_on_its_own(self) -> None:
         for gate in ("offline-license-key", "activation-step", "expiry-check"):
