@@ -20,7 +20,11 @@ ALWAYS_HELD: tuple[str, ...] = ("memory",)
 
 
 def _record_subject(record: Mapping[str, Any]) -> str | None:
-    value = record.get("user_id", record.get("subject_id"))
+    """The record's owner. A record naming two different owners has none."""
+    owners = {record[key] for key in ("user_id", "subject_id") if key in record}
+    if len(owners) != 1:
+        return None
+    value = owners.pop()
     return value if isinstance(value, str) else None
 
 

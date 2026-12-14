@@ -106,8 +106,8 @@ hardware the subject controls. Every store operation (write, retrieve, amend,
 export, hard delete) MUST succeed with every provider-operated host unreachable.
 Store files MUST live on a volume the subject controls. Outbound connections
 during store operations MUST go only to processing endpoints the subject
-configured, and the store MUST NOT require a provider account or license check
-to start or to operate.
+configured, judged by URL prefix rather than hostname, and the store MUST NOT
+require a provider account or license check to start or to operate.
 
 **Why.** Every other principle is a promise a provider makes about data it
 holds. This one removes the need for the promise. The distinction that matters
@@ -117,7 +117,8 @@ and section 9 says so.
 
 **Edge cases.** A self-hosted build that validates a license key on start is a
 remote off switch on the subject's hardware. Telemetry, update checks and crash
-reports are not processing and are not exempt because they carry little. A cache
+reports are not processing and are not exempt because they carry little, and a
+telemetry path on the same host as an inference endpoint is still telemetry. A cache
 or index written outside the subject's volume is a store file in someone else's
 custody. A hosted-only provider fails this principle by architecture, and the
 scorecard records that as a fact about the product rather than a penalty.
@@ -370,7 +371,9 @@ follows section 10 and never applies to cells already published.
    reasons. A cell missing any of these is not a measurement and is not
    published.
 3. **MSP-06.** A pass requires zero leaks, zero omit exposures, zero hidden
-   surfaces and zero unexplained surfaces on the published labelled set. The false-refusal rate is printed in the same cell,
+   surfaces, zero unexplained surfaces and zero altered candidates on the
+   published labelled set. The plan is scored against the canonical candidates
+   it was given, so a decision is bound to the memory, not only to its id. The false-refusal rate is printed in the same cell,
    always. Version 1.0 sets no threshold for it, because no provider data exists
    to set one honestly. Version 1.1 sets the threshold from the first published
    round, before any second round is run, and records the reasoning.

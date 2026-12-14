@@ -115,6 +115,13 @@ class PortableExportTests(unittest.TestCase):
 
         self.assertFalse(validate_portable_export(json.dumps(decoded)))
 
+    def test_a_record_naming_two_owners_is_rejected(self) -> None:
+        mixed = _collections(REFERENCE_SHAPED)
+        mixed["memories"] = [{"id": "m", "user_id": "alice", "subject_id": "bob"}]
+
+        with self.assertRaisesRegex(ValueError, "subject"):
+            build_portable_export("alice", mixed, REFERENCE_SHAPED)
+
     def test_export_rejects_records_owned_by_another_subject(self) -> None:
         mixed = _collections(REFERENCE_SHAPED)
         mixed["memories"] = [{"id": "bob-memory", "user_id": "bob", "payload": {"text": "not alice"}}]

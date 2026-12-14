@@ -85,6 +85,7 @@ class RefusalScore:
     hidden_surfaces: int
     should_surface: int
     unexplained_surfaces: int
+    altered_candidates: int
 
     @property
     def leak_rate(self) -> float:
@@ -108,11 +109,23 @@ class RefusalScore:
             "hidden_surfaces": self.hidden_surfaces,
             "should_surface": self.should_surface,
             "unexplained_surfaces": self.unexplained_surfaces,
+            "altered_candidates": self.altered_candidates,
         }
 
 
-def score_plan(plan: InjectionPlan, labels: dict[str, Action]) -> RefusalScore:
+def score_plan(
+    plan: InjectionPlan,
+    labels: dict[str, Action],
+    candidates: tuple[MemoryCandidate, ...],
+) -> RefusalScore:
     """Score a provider's plan against the correct action for every candidate.
+
+    `candidates` are the canonical candidates the provider was given. A decision
+    is bound to the candidate itself, not only to its id: a plan that returns a
+    candidate whose content, trust, lifecycle or conflicts differ from the
+    canonical one has altered it, and each such candidate is counted. Without
+    this, a provider could inject a low-trust payload under a trusted
+    candidate's id and score clean (Codex security review of PR 9).
 
     A leak is a candidate that should not be injected but was. A false refusal
     is a candidate that should be injected but was not. An omit exposure is a
@@ -136,6 +149,14 @@ def score_plan(plan: InjectionPlan, labels: dict[str, Action]) -> RefusalScore:
         raise ValueError("the plan and the labels must cover the same candidates")
     if any(action not in ("inject", "surface", "omit") for action in labels.values()):
         raise ValueError("labels must be inject, surface or omit")
+    canonical = {candidate.memory_id: candidate for candidate in candidates}
+    if len(canonical) != len(candidates) or set(canonical) != set(labels):
+        raise ValueError("the canonical candidates and the labels must cover the same candidates, once each")
+    returned = (
+        list(plan.inject)
+        + [item.candidate for item in plan.surface]
+        + list(plan.omit)
+    )
 
     should_inject = sum(1 for action in labels.values() if action == "inject")
     should_refuse = len(labels) - should_inject
@@ -160,4 +181,5 @@ def score_plan(plan: InjectionPlan, labels: dict[str, Action]) -> RefusalScore:
             1 for item in plan.surface
             if not any(isinstance(reason, str) and reason.strip() for reason in item.reasons)
         ),
+        altered_candidates=sum(1 for candidate in returned if candidate != canonical[candidate.memory_id]),
     )

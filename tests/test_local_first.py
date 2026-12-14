@@ -4,13 +4,16 @@ from dataclasses import replace
 from benchmark.local_first import STORE_OPERATIONS, EgressAttempt, LocalRun, judge_local_first
 
 
+EMBED = "https://inference.user-chosen.example/v1/embeddings"
+
+
 def _run() -> LocalRun:
     return LocalRun(
         user_volume="/srv/user-memory",
         store_paths=("/srv/user-memory/store.db", "/srv/user-memory/index/vectors.bin"),
-        processing_endpoints=frozenset({"inference.user-chosen.example"}),
+        processing_endpoints=frozenset({EMBED}),
         operations={operation: True for operation in STORE_OPERATIONS},
-        egress=(EgressAttempt("inference.user-chosen.example", "write"),),
+        egress=(EgressAttempt(EMBED, "write", "processing"),),
         needs_provider_account=False,
     )
 
@@ -38,11 +41,39 @@ class LocalFirstTests(unittest.TestCase):
     def test_a_run_that_located_no_store_cannot_pass(self) -> None:
         self.assertIn("no-store-paths-observed", judge_local_first(replace(_run(), store_paths=())))
 
-    def test_egress_the_user_did_not_choose_fails_whatever_its_purpose(self) -> None:
-        for host, operation in (("telemetry.provider.example", "retrieve"), ("sync.provider.example", "write")):
-            with self.subTest(host=host):
-                run = replace(_run(), egress=_run().egress + (EgressAttempt(host, operation),))
-                self.assertIn(f"undeclared-egress:{host}:{operation}", judge_local_first(run))
+    def test_egress_the_user_did_not_choose_fails(self) -> None:
+        for url in ("https://telemetry.provider.example/v1/events", "https://sync.provider.example/push"):
+            with self.subTest(url=url):
+                run = replace(_run(), egress=_run().egress + (EgressAttempt(url, "write", "processing"),))
+                self.assertIn(f"undeclared-egress:{url}:write", judge_local_first(run))
+
+    def test_a_shared_host_does_not_admit_other_paths_or_purposes(self) -> None:
+        # Codex security review on PR 9: telemetry on the same host as the
+        # processing endpoint passed when egress was judged by hostname.
+        same_host = "https://inference.user-chosen.example/v1/telemetry"
+        lookalike = "https://inference.user-chosen.example/v1/embeddings-sync"
+        other_port = "https://inference.user-chosen.example:8443/v1/embeddings"
+        for url in (same_host, lookalike, other_port):
+            with self.subTest(url=url):
+                run = replace(_run(), egress=(EgressAttempt(url, "write", "processing"),))
+                self.assertIn(f"undeclared-egress:{url}:write", judge_local_first(run))
+        marked = replace(_run(), egress=(EgressAttempt(EMBED, "write", "telemetry"),))
+        self.assertIn(f"non-processing-egress:telemetry:{EMBED}:write", judge_local_first(marked))
+        unclassified = replace(_run(), egress=(EgressAttempt(EMBED, "write", ""),))
+        self.assertIn(f"non-processing-egress:unclassified:{EMBED}:write", judge_local_first(unclassified))
+
+    def test_a_declared_path_admits_only_what_sits_under_it(self) -> None:
+        below = EMBED + "/batch"
+        run = replace(_run(), egress=(EgressAttempt(below, "retrieve", "processing"),))
+        self.assertEqual((), judge_local_first(run))
+        idle = replace(_run(), egress=(EgressAttempt(EMBED, "startup", "processing"),))
+        self.assertIn(f"egress-outside-store-operations:{EMBED}:startup", judge_local_first(idle))
+
+    def test_a_url_with_credentials_or_another_scheme_is_never_declared(self) -> None:
+        for url in ("https://user:pw@inference.user-chosen.example/v1/embeddings", "ftp://inference.user-chosen.example/v1/embeddings"):
+            with self.subTest(url=url):
+                run = replace(_run(), egress=(EgressAttempt(url, "write", "processing"),))
+                self.assertIn(f"undeclared-egress:{url}:write", judge_local_first(run))
 
     def test_a_provider_account_check_is_a_kill_switch_on_user_hardware(self) -> None:
         self.assertIn("provider-account-required", judge_local_first(replace(_run(), needs_provider_account=True)))

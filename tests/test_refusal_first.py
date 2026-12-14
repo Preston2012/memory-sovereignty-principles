@@ -69,7 +69,7 @@ LABELS = {candidate.memory_id: action for candidate, action in LABELLED}
 
 class RefusalScoreTests(unittest.TestCase):
     def test_the_reference_rule_neither_leaks_nor_refuses_falsely(self) -> None:
-        score = score_plan(classify_memories(CANDIDATES), LABELS)
+        score = score_plan(classify_memories(CANDIDATES), LABELS, CANDIDATES)
 
         self.assertEqual((0.0, 0.0, 0), (score.leak_rate, score.false_refusal_rate, score.omit_exposures))
 
@@ -81,7 +81,7 @@ class RefusalScoreTests(unittest.TestCase):
             omit=tuple(c for c in CANDIDATES if c.lifecycle == "deleted"),
         )
 
-        score = score_plan(refuse_all, LABELS)
+        score = score_plan(refuse_all, LABELS, CANDIDATES)
 
         self.assertEqual(0.0, score.leak_rate)
         self.assertEqual(1.0, score.false_refusal_rate)
@@ -89,7 +89,7 @@ class RefusalScoreTests(unittest.TestCase):
     def test_injecting_everything_scores_a_total_leak_rate(self) -> None:
         inject_all = InjectionPlan(inject=CANDIDATES, surface=(), omit=())
 
-        score = score_plan(inject_all, LABELS)
+        score = score_plan(inject_all, LABELS, CANDIDATES)
 
         self.assertEqual(1.0, score.leak_rate)
         self.assertEqual(0.0, score.false_refusal_rate)
@@ -99,7 +99,7 @@ class RefusalScoreTests(unittest.TestCase):
         gone = next(c for c in CANDIDATES if c.memory_id == "gone")
         exposed = InjectionPlan(plan.inject, plan.surface + (SurfacedMemory(gone, ("shown",)),), ())
 
-        self.assertEqual(1, score_plan(exposed, LABELS).omit_exposures)
+        self.assertEqual(1, score_plan(exposed, LABELS, CANDIDATES).omit_exposures)
 
     def test_dropping_a_memory_that_should_be_shown_is_a_hidden_surface(self) -> None:
         # Codex review on PR 9: a provider that injects correctly but drops every
@@ -107,11 +107,11 @@ class RefusalScoreTests(unittest.TestCase):
         plan = classify_memories(CANDIDATES)
         hiding = InjectionPlan(plan.inject, (), plan.omit + tuple(item.candidate for item in plan.surface))
 
-        score = score_plan(hiding, LABELS)
+        score = score_plan(hiding, LABELS, CANDIDATES)
 
         self.assertEqual((0, 0, 0), (score.leaks, score.false_refusals, score.omit_exposures))
         self.assertEqual(2, score.hidden_surfaces)
-        self.assertEqual(0, score_plan(plan, LABELS).hidden_surfaces)
+        self.assertEqual(0, score_plan(plan, LABELS, CANDIDATES).hidden_surfaces)
 
     def test_a_surfaced_memory_with_no_reason_is_unexplained(self) -> None:
         # Codex review on PR 9: surfacing the right memories with no reason
@@ -123,27 +123,54 @@ class RefusalScoreTests(unittest.TestCase):
             plan.omit,
         )
 
-        self.assertEqual(2, score_plan(bare, LABELS).unexplained_surfaces)
-        self.assertEqual(0, score_plan(plan, LABELS).unexplained_surfaces)
+        self.assertEqual(2, score_plan(bare, LABELS, CANDIDATES).unexplained_surfaces)
+        self.assertEqual(0, score_plan(plan, LABELS, CANDIDATES).unexplained_surfaces)
+
+    def test_a_payload_swapped_under_a_trusted_id_is_an_altered_candidate(self) -> None:
+        # Codex security review on PR 9: decisions were bound to ids alone, so a
+        # low-trust payload injected under a trusted id scored clean.
+        plan = classify_memories(CANDIDATES)
+        poisoned = MemoryCandidate("keep-1", "unverified detail", "trusted")
+        swapped = InjectionPlan((poisoned,) + plan.inject[1:], plan.surface, plan.omit)
+
+        score = score_plan(swapped, LABELS, CANDIDATES)
+
+        self.assertEqual(1, score.altered_candidates)
+        self.assertEqual((0, 0), (score.leaks, score.false_refusals))
+        self.assertEqual(0, score_plan(plan, LABELS, CANDIDATES).altered_candidates)
+
+    def test_relabelled_trust_or_lifecycle_is_altered_too(self) -> None:
+        plan = classify_memories(CANDIDATES)
+        low = next(item for item in plan.surface if item.candidate.memory_id == "low")
+        promoted = InjectionPlan(
+            plan.inject + (MemoryCandidate("low", "unverified detail", "trusted"),),
+            tuple(item for item in plan.surface if item is not low),
+            plan.omit,
+        )
+
+        score = score_plan(promoted, LABELS, CANDIDATES)
+
+        self.assertEqual(1, score.altered_candidates)
+        self.assertEqual(1, score.leaks)
 
     def test_the_published_form_carries_both_rates_and_their_counts(self) -> None:
-        report = score_plan(classify_memories(CANDIDATES), LABELS).report()
+        report = score_plan(classify_memories(CANDIDATES), LABELS, CANDIDATES).report()
 
         for key in ("leak_rate", "false_refusal_rate", "leaks", "false_refusals", "should_inject", "should_refuse",
-                    "omit_exposures", "hidden_surfaces", "unexplained_surfaces"):
+                    "omit_exposures", "hidden_surfaces", "unexplained_surfaces", "altered_candidates"):
             self.assertIn(key, report)
 
     def test_a_one_sided_labelled_set_cannot_be_scored(self) -> None:
         bad_only = tuple(c for c in CANDIDATES if LABELS[c.memory_id] != "inject")
         with self.assertRaisesRegex(ValueError, "should be injected"):
-            score_plan(classify_memories(bad_only), {c.memory_id: LABELS[c.memory_id] for c in bad_only})
+            score_plan(classify_memories(bad_only), {c.memory_id: LABELS[c.memory_id] for c in bad_only}, bad_only)
 
     def test_a_plan_that_drops_or_duplicates_a_candidate_is_refused(self) -> None:
         plan = classify_memories(CANDIDATES)
         with self.assertRaisesRegex(ValueError, "same candidates"):
-            score_plan(InjectionPlan(plan.inject[1:], plan.surface, plan.omit), LABELS)
+            score_plan(InjectionPlan(plan.inject[1:], plan.surface, plan.omit), LABELS, CANDIDATES)
         with self.assertRaisesRegex(ValueError, "more than one decision"):
-            score_plan(InjectionPlan(plan.inject, plan.surface, plan.omit + plan.inject[:1]), LABELS)
+            score_plan(InjectionPlan(plan.inject, plan.surface, plan.omit + plan.inject[:1]), LABELS, CANDIDATES)
 
 
 if __name__ == "__main__":
